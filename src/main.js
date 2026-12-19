@@ -106,7 +106,7 @@ function makeCrowd(max, color, emissive) {
 const blueMesh = makeCrowd(MAX_BLUE, 0x2196f3, 0x0a3d7a);
 const redMesh = makeCrowd(MAX_RED, 0xe53935, 0x6a0a0a);
 // 红海蓄水池（顶部密集红兵，营造无边红海）
-const SEA_N = 1500;
+const SEA_N = 950;
 const seaMesh = makeCrowd(SEA_N, 0xd32f2f, 0x5a0808);
 const seaData = [];
 {

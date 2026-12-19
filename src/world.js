@@ -39,13 +39,13 @@ function part(geo, color, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 
 export function mobGeometry() {
   const W = 0xffffff, D = 0x2a2a3a, L = 0xdfe8ff;
   const parts = [
-    part(new THREE.SphereGeometry(0.30, 10, 8), W, 0, 0.42, 0, 0, 0, 0, 1, 1.12, 0.92),          // 身体
-    part(new THREE.SphereGeometry(0.24, 10, 8), W, 0, 0.86, 0),                                   // 头
+    part(new THREE.SphereGeometry(0.30, 9, 7), W, 0, 0.42, 0, 0, 0, 0, 1, 1.12, 0.92),          // 身体
+    part(new THREE.SphereGeometry(0.24, 9, 7), W, 0, 0.86, 0),                                   // 头
     part(new THREE.SphereGeometry(0.20, 8, 6), L, 0, 0.40, 0.16, 0, 0, 0, 0.8, 0.95, 0.55),       // 肚皮
-    part(new THREE.CapsuleGeometry(0.085, 0.26, 2, 6), W, -0.36, 0.52, 0, 0, 0, 0.7),              // 左臂
-    part(new THREE.CapsuleGeometry(0.085, 0.26, 2, 6), W, 0.36, 0.52, 0, 0, 0, -0.7),              // 右臂
-    part(new THREE.CapsuleGeometry(0.10, 0.20, 2, 6), W, -0.16, 0.14, 0.02, 0.5),                  // 左腿
-    part(new THREE.CapsuleGeometry(0.10, 0.20, 2, 6), W, 0.16, 0.14, -0.02, -0.5),                 // 右腿
+    part(new THREE.CapsuleGeometry(0.085, 0.26, 2, 5), W, -0.36, 0.52, 0, 0, 0, 0.7),              // 左臂
+    part(new THREE.CapsuleGeometry(0.085, 0.26, 2, 5), W, 0.36, 0.52, 0, 0, 0, -0.7),              // 右臂
+    part(new THREE.CapsuleGeometry(0.10, 0.20, 2, 5), W, -0.16, 0.14, 0.02, 0.5),                  // 左腿
+    part(new THREE.CapsuleGeometry(0.10, 0.20, 2, 5), W, 0.16, 0.14, -0.02, -0.5),                 // 右腿
     part(new THREE.SphereGeometry(0.045, 8, 6), D, -0.09, 0.92, 0.21),                             // 眼
     part(new THREE.SphereGeometry(0.045, 8, 6), D, 0.09, 0.92, 0.21),
     part(new THREE.ConeGeometry(0.09, 0.22, 8), W, 0, 1.14, 0, -0.25),                             // 头顶小揪

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildEnvironment, buildGate, buildBarrel, buildCannon, buildSkeletonBoss, buildBruteBoss, mobGeometry, crackDecal, textTexture } from './world.js';
+import { buildEnvironment, buildGate, buildBarrel, buildCannon, buildSkeletonBoss, buildBruteBoss, mobGeometry, seaMobGeometry, crackDecal, textTexture } from './world.js';
 import { GameAudio } from './audio.js';
 
 // ================= 关卡定义 =================
@@ -18,7 +18,7 @@ const LEVELS = [
   },
   {
     name: '红潮竞技场', emoji: '🌊', desc: '打爆 999 火焰桶，×100 反淹红海', boss: 'brute', bossName: '⭐ 黄色巨人',
-    bossHp: 4200, bossSpeed: 0.145, bossScale: 1.0, fireRate: 7, redRate: 4.6, redGrowth: 0.04,
+    bossHp: 5600, bossSpeed: 0.145, bossScale: 1.0, fireRate: 7, redRate: 4.6, redGrowth: 0.04,
     theme: { skyTop: '#3a8dde', skyMid: '#a5d8f5', skyBot: '#fde9c8', fog: 0xdcc7a0, sand: 0xe8c48c, rock: 0xb07a45, rock2: 0x96653a, track: '#7d746e', wall: 0x5b4a3f },
     gates: [
       { kind: 'add', value: 1, x: -4.6, z: 5 }, { kind: 'add', value: 1, x: -4.6, z: 2.4 }, { kind: 'add', value: 1, x: -4.6, z: -0.2 },
@@ -107,7 +107,12 @@ const blueMesh = makeCrowd(MAX_BLUE, 0x2196f3, 0x0a3d7a);
 const redMesh = makeCrowd(MAX_RED, 0xe53935, 0x6a0a0a);
 // 红海蓄水池（顶部密集红兵，营造无边红海）
 const SEA_N = 950;
-const seaMesh = makeCrowd(SEA_N, 0xd32f2f, 0x5a0808);
+const seaMesh = (() => { const m = new THREE.InstancedMesh(seaMobGeometry(), mobMat.clone(), SEA_N);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0;
+  const c = new THREE.Color(0xd32f2f);
+  for (let i = 0; i < SEA_N; i++) { const v = 0.85 + Math.random() * 0.3; m.setColorAt(i, new THREE.Color(c.r * v, c.g * v, c.b * v)); }
+  m.instanceColor.needsUpdate = true; m.material.emissive = new THREE.Color(0x5a0808); m.material.emissiveIntensity = 0.16;
+  scene.add(m); return m; })();
 const seaData = [];
 {
   const dummy = new THREE.Object3D();
@@ -295,15 +300,15 @@ stage.addEventListener('pointermove', e => {
   if (e.pointerId !== dragId || state !== 'playing') return;
   const gain = e.pointerType === 'touch' ? 1.3 : 1.12;
   const worldPerPx = (ARENA_X * 2.35) / innerWidth;
-  cannonTargetX = THREE.MathUtils.clamp(dragStartCannon + (e.clientX - dragStartX) * worldPerPx * gain, -ARENA_X + 0.6, ARENA_X - 0.6);
+  cannonTargetX = THREE.MathUtils.clamp(dragStartCannon + (e.clientX - dragStartX) * worldPerPx * gain, -ARENA_X + 1.0, ARENA_X - 1.0);
 });
 const endDrag = e => { if (e.pointerId === dragId) dragId = null; };
 stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 addEventListener('keydown', e => {
   if (state !== 'playing') return;
-  if (e.key === 'ArrowLeft' || e.key === 'a') cannonTargetX = Math.max(-ARENA_X + 0.6, cannonTargetX - 1.6);
-  if (e.key === 'ArrowRight' || e.key === 'd') cannonTargetX = Math.min(ARENA_X - 0.6, cannonTargetX + 1.6);
+  if (e.key === 'ArrowLeft' || e.key === 'a') cannonTargetX = Math.max(-ARENA_X + 1.0, cannonTargetX - 1.6);
+  if (e.key === 'ArrowRight' || e.key === 'd') cannonTargetX = Math.min(ARENA_X - 1.0, cannonTargetX + 1.6);
   if (e.key === 'Escape' || e.key === 'p') togglePause();
 });
 
@@ -327,7 +332,34 @@ function eachRedNear(x, z, fn) {
   }
 }
 
+const sepHash = new Map();
+function separate(arr, dt) {
+  sepHash.clear();
+  for (let i = 0; i < arr.length; i++) {
+    const k = cellKey(arr[i].x, arr[i].z);
+    let a = sepHash.get(k); if (!a) sepHash.set(k, a = []);
+    a.push(i);
+  }
+  for (let i = 0; i < arr.length; i++) {
+    const m = arr[i];
+    const cx = (m.x / CELL + 40) | 0, cz = (m.z / CELL + 60) | 0;
+    let px = 0, pz = 0, checked = 0;
+    for (let dx = -1; dx <= 1 && checked < 14; dx++) for (let dz = -1; dz <= 1 && checked < 14; dz++) {
+      const a = sepHash.get((cx + dx) * 256 + (cz + dz));
+      if (!a) continue;
+      for (const j of a) {
+        if (j === i || checked++ > 14) continue;
+        const o = arr[j], ddx = m.x - o.x, ddz = m.z - o.z;
+        const d2 = ddx * ddx + ddz * ddz;
+        if (d2 > 0.0001 && d2 < 0.3) { const inv = 1 / Math.sqrt(d2); px += ddx * inv * (0.55 - Math.sqrt(d2)); pz += ddz * inv * (0.55 - Math.sqrt(d2)); }
+      }
+    }
+    m.vx += px * 14 * dt; m.vz += pz * 9 * dt;
+  }
+}
 function triggerGate(m, gate) {
+  if (gate.kind === 'mul' && elapsed - (gate.lastTrig || -9) < 0.14) { m.gateMask |= (1 << gate.id); return; }
+  gate.lastTrig = elapsed;
   gate.pulse = 1;
   const mask = m.gateMask | (1 << gate.id);
   let add = 0;
@@ -393,15 +425,16 @@ function step(dt) {
     if (m) { m.laneX = cannonX + (Math.random() - 0.5) * 1.7; recoil = 1; audio.pop(); burst(cannonX, 1.15, CANNON_Z - 2.1, 3, 0xbae6fd, 1.1, 1.2, 0.32, 0.4, -2); }
   }
   // ---- 红潮增援 ----
-  const redRate = level.redRate + elapsed * level.redGrowth + (enraged ? 2.5 : 0);
+  const redRate = level.redRate + elapsed * level.redGrowth + blues.length * 0.011 + (enraged ? 2.5 : 0);
   redAcc += dt * redRate;
   while (redAcc >= 1) {
     redAcc -= 1;
-    const lane = [-4.6, 0, 4.6][(Math.random() * 3) | 0];
+    const lane = [-4.6, 0, 0, 4.6][(Math.random() * 4) | 0];
     spawnRed(lane + (Math.random() - 0.5) * 2.6, -12.6 - Math.random() * 1.5);
   }
 
   buildHash();
+  separate(blues, dt); separate(reds, dt);
   // ---- 蓝兵 ----
   let clashSounds = 0;
   for (const m of blues) {
@@ -679,7 +712,8 @@ function animate() {
   requestAnimationFrame(animate);
   let dt = Math.min(clock.getDelta(), 0.05) * TIME_SCALE;
   // fps 与自动降质
-  fpsAcc += dt / TIME_SCALE; fpsN++; fpsTimer += dt / TIME_SCALE;
+  const realDt = Math.min(clock.elapsedTime - (animate._last || clock.elapsedTime), 0.25); animate._last = clock.elapsedTime;
+  fpsAcc += realDt; fpsN++; fpsTimer += realDt;
   if (fpsTimer >= 1) {
     const fps = fpsN / fpsAcc;
     $('fps').textContent = `${fps.toFixed(0)} FPS · 蓝 ${blues.length} 红 ${reds.length}`;

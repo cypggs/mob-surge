@@ -441,3 +441,12 @@ export function crackDecal(radius = 3) {
   mesh.rotation.x = -Math.PI / 2; mesh.position.y = 0.03; mesh.renderOrder = 2;
   return mesh;
 }
+
+// 红海远景小兵：极简几何（头+身），950 实例省顶点
+export function seaMobGeometry() {
+  const W = 0xffffff;
+  return mergeGeometries([
+    part(new THREE.SphereGeometry(0.32, 7, 5), W, 0, 0.45, 0, 0, 0, 0, 1, 1.15, 0.92),
+    part(new THREE.SphereGeometry(0.25, 7, 5), W, 0, 0.9, 0),
+  ]);
+}

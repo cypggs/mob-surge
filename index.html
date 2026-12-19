@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Mob Surge · 人潮大作战</title>
+<meta name="description" content="单指拖动炮台选道，小兵穿门倍增成潮，蓝红人海对冲，围殴巨型 Boss！">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { width:100%; height:100dvh; overflow:hidden; background:#0b1020; font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif; touch-action:none; overscroll-behavior:none; user-select:none; -webkit-user-select:none; }
+  #game { position:fixed; inset:0; }
+  canvas { display:block; }
+  .hud { position:fixed; left:0; right:0; top:0; padding:calc(10px + env(safe-area-inset-top)) 14px 0; pointer-events:none; z-index:5; }
+  .hud-row { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+  .pill { background:rgba(10,16,38,.62); border:2px solid rgba(255,255,255,.25); border-radius:999px; color:#fff; padding:6px 14px; font-weight:800; font-size:15px; backdrop-filter:blur(6px); display:flex; align-items:center; gap:6px; }
+  .pill .num { font-size:20px; color:#7dd3fc; font-variant-numeric:tabular-nums; }
+  .icon-btn { pointer-events:auto; width:44px; height:44px; border-radius:50%; border:2px solid rgba(255,255,255,.3); background:rgba(10,16,38,.62); color:#fff; font-size:19px; cursor:pointer; backdrop-filter:blur(6px); }
+  .icon-btn:active { transform:scale(.92); }
+  #boss-bar-wrap { margin:10px auto 0; max-width:520px; }
+  #boss-name { text-align:center; color:#fff; font-weight:900; font-size:15px; text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 14px rgba(220,38,38,.6); letter-spacing:2px; }
+  #boss-bar { height:22px; border:3px solid rgba(0,0,0,.65); border-radius:999px; background:rgba(0,0,0,.55); overflow:hidden; position:relative; box-shadow:0 4px 14px rgba(0,0,0,.4); }
+  #boss-fill { height:100%; width:100%; background:linear-gradient(180deg,#fca5a5,#dc2626 55%,#991b1b); border-radius:999px; transition:width .18s ease-out; }
+  #boss-hp { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:16px; text-shadow:0 2px 0 rgba(0,0,0,.7); font-variant-numeric:tabular-nums; }
+  #boss-bar.enrage { animation:enragePulse .5s infinite alternate; }
+  @keyframes enragePulse { from{box-shadow:0 0 6px rgba(255,60,0,.6)} to{box-shadow:0 0 26px rgba(255,60,0,1)} }
+  #hint { position:fixed; left:0; right:0; bottom:calc(26px + env(safe-area-inset-bottom)); text-align:center; color:#fff; font-weight:900; font-size:19px; text-shadow:0 2px 0 rgba(0,0,0,.6); pointer-events:none; z-index:5; animation:hintFloat 1.2s ease-in-out infinite; }
+  @keyframes hintFloat { 0%,100%{transform:translateX(-14px)} 50%{transform:translateX(14px)} }
+  #combo { position:fixed; top:24%; left:0; right:0; text-align:center; font-size:44px; font-weight:900; color:#fde047; text-shadow:0 3px 0 #b45309,0 6px 18px rgba(0,0,0,.5); pointer-events:none; z-index:6; opacity:0; transform:scale(.6); }
+  #combo.show { animation:comboPop .8s ease-out; }
+  @keyframes comboPop { 0%{opacity:0;transform:scale(.5) rotate(-4deg)} 25%{opacity:1;transform:scale(1.15) rotate(2deg)} 60%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1.05) translateY(-26px)} }
+  .float-text { position:fixed; font-weight:900; pointer-events:none; z-index:6; text-shadow:0 2px 0 rgba(0,0,0,.65); transform:translate(-50%,-50%); animation:floatUp .9s ease-out forwards; }
+  @keyframes floatUp { 0%{opacity:0; margin-top:10px} 20%{opacity:1} 100%{opacity:0; margin-top:-52px} }
+  .overlay { position:fixed; inset:0; z-index:10; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:24px; background:linear-gradient(180deg,rgba(8,12,32,.25),rgba(8,12,32,.72)); }
+  .overlay.hidden { display:none; }
+  .title { font-size:min(15vw,76px); font-weight:900; line-height:1.02; text-align:center; color:#fff; letter-spacing:1px;
+    text-shadow:0 4px 0 #1d4ed8,0 8px 0 rgba(0,0,0,.35),0 14px 34px rgba(0,0,0,.55); }
+  .title .wave { color:#38bdf8; } .title .surge { color:#facc15; }
+  .subtitle { color:#e2e8f0; font-weight:700; margin:12px 0 26px; text-align:center; font-size:16px; text-shadow:0 2px 6px rgba(0,0,0,.7); }
+  .level-cards { display:flex; gap:12px; flex-wrap:wrap; justify-content:center; max-width:640px; }
+  .level-card { width:148px; padding:16px 14px; border-radius:20px; border:3px solid rgba(255,255,255,.35); background:rgba(13,22,52,.94); color:#fff; cursor:pointer; text-align:center; transition:transform .15s; backdrop-filter:blur(8px); }
+  .level-card:hover,.level-card:active { transform:translateY(-4px) scale(1.03); border-color:#facc15; }
+  .level-card .emoji { font-size:44px; }
+  .level-card .name { font-weight:900; font-size:16px; white-space:nowrap; margin:6px 0 4px; }
+  .level-card .desc { font-size:12.5px; color:#cbd5e1; line-height:1.5; min-height:38px; }
+  .level-card .stars { color:#facc15; font-size:17px; letter-spacing:3px; margin-top:6px; }
+  .level-card.locked { opacity:.45; filter:grayscale(.7); pointer-events:none; }
+  .big-btn { margin-top:26px; padding:16px 58px; font-size:24px; font-weight:900; color:#422006; background:linear-gradient(180deg,#fde047,#f59e0b); border:none; border-radius:999px; cursor:pointer; box-shadow:0 6px 0 #b45309,0 14px 30px rgba(0,0,0,.45); }
+  .big-btn:active { transform:translateY(4px); box-shadow:0 2px 0 #b45309; }
+  .panel { background:rgba(13,22,52,.92); border:3px solid rgba(255,255,255,.3); border-radius:28px; padding:30px 36px; text-align:center; color:#fff; max-width:min(92vw,440px); backdrop-filter:blur(10px); }
+  .panel h2 { font-size:40px; font-weight:900; margin-bottom:8px; }
+  .panel .stars-big { font-size:46px; letter-spacing:8px; color:#facc15; text-shadow:0 3px 0 rgba(0,0,0,.4); }
+  .panel p { color:#cbd5e1; font-weight:700; line-height:1.7; margin:10px 0 4px; font-variant-numeric:tabular-nums; }
+  .btn-row { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn-row .big-btn { margin-top:18px; padding:13px 34px; font-size:19px; }
+  .ghost-btn { background:rgba(255,255,255,.14); color:#fff; box-shadow:0 6px 0 rgba(0,0,0,.4); }
+  #loading { position:fixed; inset:0; z-index:20; background:#0b1020; display:flex; flex-direction:column; gap:16px; align-items:center; justify-content:center; color:#fff; font-weight:900; font-size:20px; }
+  #loading .spin { font-size:54px; animation:spin 1s linear infinite; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  #fps { position:fixed; left:10px; bottom:calc(8px + env(safe-area-inset-bottom)); color:rgba(255,255,255,.55); font-size:11px; font-weight:700; z-index:5; pointer-events:none; font-variant-numeric:tabular-nums; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three.module.min.js",
+  "three/addons/": "./vendor/addons/"
+} }
+</script>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><div class="spin">🌊</div><div>人潮集结中…</div></div>
+
+<div class="hud" id="hud" style="display:none">
+  <div class="hud-row">
+    <div class="pill">🔵 <span class="num" id="mob-count">0</span></div>
+    <div class="pill" id="level-pill">第 1 关</div>
+    <div style="display:flex;gap:8px">
+      <button class="icon-btn" id="mute-btn" aria-label="静音">🔊</button>
+      <button class="icon-btn" id="pause-btn" aria-label="暂停">⏸</button>
+    </div>
+  </div>
+  <div id="boss-bar-wrap">
+    <div id="boss-name">💀 骷髅王</div>
+    <div id="boss-bar"><div id="boss-fill"></div><div id="boss-hp">900</div></div>
+  </div>
+</div>
+<div id="hint" style="display:none">👆 左右拖动 · 选道倍增</div>
+<div id="combo"></div>
+<div id="fps"></div>
+
+<div class="overlay" id="menu" style="display:none">
+  <div class="title"><span class="wave">MOB</span> <span class="surge">SURGE</span><br>人潮大作战</div>
+  <div class="subtitle">拖动炮台选道 · 小兵穿门倍增成潮 · 淹没红海 · 围殴巨型 Boss</div>
+  <div class="level-cards" id="level-cards"></div>
+  <div class="subtitle" style="margin-top:22px;font-size:13px;opacity:.85">+1 安全叠加 · ×3/×4 爆发翻倍 · 打爆火焰桶拿 +99 · ×100 终局反淹</div>
+</div>
+
+<div class="overlay hidden" id="result">
+  <div class="panel">
+    <h2 id="result-title">胜利！</h2>
+    <div class="stars-big" id="result-stars">★★★</div>
+    <p id="result-stats"></p>
+    <div class="btn-row">
+      <button class="big-btn ghost-btn" id="retry-btn">再来一局</button>
+      <button class="big-btn" id="next-btn">下一关 →</button>
+    </div>
+    <div class="btn-row"><button class="big-btn ghost-btn" id="menu-btn" style="font-size:15px;padding:10px 26px">返回菜单</button></div>
+  </div>
+</div>
+
+<div class="overlay hidden" id="pause">
+  <div class="panel">
+    <h2>⏸ 暂停</h2>
+    <div class="btn-row">
+      <button class="big-btn" id="resume-btn">继续战斗</button>
+    </div>
+    <div class="btn-row"><button class="big-btn ghost-btn" id="quit-btn" style="font-size:15px;padding:10px 26px">返回菜单</button></div>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
